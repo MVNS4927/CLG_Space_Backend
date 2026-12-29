@@ -1,0 +1,14 @@
+# Decisions
+- Entities use public fields and records serve as DTOs, to keep the code small.
+- Schema is owned by Flyway; Hibernate validation is off (turn on and fix type mismatches once it runs).
+- READ_COMMITTED isolation plus a row lock on the product or rental listing serialises competing changes.
+- A unique generated column also stops two active purchases of one product.
+- Access token in memory (15 min); rotating refresh token in an HttpOnly cookie; double-submit CSRF token on refresh and logout.
+- Rate limiting is in memory, per server.
+- Cash on a rental booking shows as PAYMENT_UNDER_REVIEW until the admin records the cash.
+- Rental hold time reuses the purchase reservation setting (default 30 minutes).
+- A rental payout is created when the admin records the return.
+- A rejected transaction ID cannot be reused.
+- Uploads accept JPG and PNG only, checked by file signature.
+- Admin "invite" grants the role to an already registered email; there is no invitation email.
+- Return reminders run at 09:00 Asia/Kolkata.
