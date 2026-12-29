@@ -17,7 +17,7 @@ public class AuthController {
     private final boolean secure;
     public AuthController(AuthService auth, @Value("${app.cookie-secure}") boolean secure) { this.auth = auth; this.secure = secure; }
 
-    @PostMapping("/register") Map<String, String> register(@Valid @RequestBody Register r) { auth.register(r); return msg("Check your email for the code"); }
+    @PostMapping("/register") Map<String, Boolean> register(@Valid @RequestBody Register r) { return Map.of("otpRequired", auth.register(r)); }
     @PostMapping("/resend") Map<String, String> resend(@Valid @RequestBody EmailOnly r) { auth.resend(r.email()); return msg("If the account needs it, a code was sent"); }
     @PostMapping("/verify") Map<String, String> verify(@Valid @RequestBody Verify r) { auth.verify(r); return msg("Email verified. You can log in."); }
     @PostMapping("/forgot") Map<String, String> forgot(@Valid @RequestBody EmailOnly r) { auth.forgot(r.email()); return msg("If that email exists, a code was sent"); }

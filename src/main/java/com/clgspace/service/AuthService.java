@@ -26,13 +26,16 @@ public class AuthService {
     private final OtpService otp;
     private final JwtService jwt;
 
+    @org.springframework.beans.factory.annotation.Value("${REQUIRE_OTP:true}")
+    private boolean requireOtp;
+
     public AuthService(UserRepository users, RoleRepository roles, RefreshTokenRepository tokens, PlatformSettingsRepository settings,
             PasswordEncoder encoder, OtpService otp, JwtService jwt) {
         this.users = users; this.roles = roles; this.tokens = tokens; this.settings = settings; this.encoder = encoder; this.otp = otp; this.jwt = jwt;
     }
 
     @Transactional
-    public void register(Register r) {
+    public boolean register(Register r) {
         if (!r.password().equals(r.confirmPassword())) throw ApiException.bad("Passwords do not match");
         if (users.existsByEmailIgnoreCase(r.email())) throw ApiException.conflict("Email is already registered");
         if (users.existsByCollegeIdIgnoreCase(r.collegeId())) throw ApiException.conflict("College ID is already registered");
@@ -42,8 +45,10 @@ public class AuthService {
         u.mobile = r.mobile(); u.email = r.email().toLowerCase(); u.passwordHash = encoder.encode(r.password());
         u.status = UserStatus.PENDING_EMAIL;
         u.roles.add(roles.findByName("STUDENT"));
+        if (!requireOtp) u.status = statusAfterVerification(u.email);
         users.save(u);
-        otp.issue(u, OtpPurpose.REGISTER);
+        if (requireOtp) otp.issue(u, OtpPurpose.REGISTER);
+        return requireOtp;
     }
 
     public void resend(String email) {
@@ -55,10 +60,15 @@ public class AuthService {
         var u = users.findByEmailIgnoreCase(v.email()).filter(x -> x.status == UserStatus.PENDING_EMAIL)
                 .orElseThrow(() -> ApiException.bad("Invalid or expired code"));
         otp.verify(u.id, OtpPurpose.REGISTER, v.code());
-        String domain = u.email.substring(u.email.indexOf('@') + 1);
+        u.status = statusAfterVerification(u.email);
+    }
+
+    /** Students outside the allowed email domains wait for an admin to check their College ID. */
+    private UserStatus statusAfterVerification(String email) {
+        String domain = email.substring(email.indexOf('@') + 1);
         boolean allowed = Arrays.stream(settings.findById(1L).orElseThrow().allowedDomains.split(","))
                 .anyMatch(d -> d.trim().equalsIgnoreCase(domain));
-        u.status = allowed ? UserStatus.ACTIVE : UserStatus.PENDING_VERIFICATION;
+        return allowed ? UserStatus.ACTIVE : UserStatus.PENDING_VERIFICATION;
     }
 
     public void forgot(String email) {
